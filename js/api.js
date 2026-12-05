@@ -79,6 +79,11 @@
     cleanup: (data) =>
       request('/admin/cleanup', { method: 'POST', body: JSON.stringify(data) }),
     payments: () => request('/admin/payments'),
+    sources: () => request('/admin/sources'),
+    updateSource: (code, label) =>
+      request(`/admin/sources/${encodeURIComponent(code)}`, { method: 'PATCH', body: JSON.stringify({ label }) }),
+    prodamusEvents: (query) =>
+      request(`/admin/prodamus-events${query ? `?${query}` : ''}`),
     liveClub: () => request('/admin/live-club'),
     chatRooms: () => request('/admin/chat/rooms'),
     createChatRoom: (data) =>

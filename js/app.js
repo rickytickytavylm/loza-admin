@@ -22,6 +22,7 @@
     userLimit: 40,
     cleanup: { loading: false, busy: false, data: null, picked: [], cancelStale: true },
     paymentQuery: '',
+    sources: [],
     library: [],
     librarySections: [],
     contentFilter: 'all',
@@ -201,6 +202,7 @@
       { id: 'content', label: 'Медиатека' },
       { id: 'users', label: 'Люди' },
       { id: 'payments', label: 'Оплаты' },
+      { id: 'sources', label: 'Источники' },
       { id: 'live', label: 'Живой клуб' },
       { id: 'chats', label: 'Чаты' },
     ];
@@ -436,6 +438,7 @@
     const team = entry.kind === 'team' ? `<span class="admin-badge is-team">${esc(roleLabel(entry.role))}</span>` : '';
     const waiting = isWaitingClub(entry) ? '<span class="admin-badge is-wait">Ждёт открытия клуба</span>' : '';
     const blocked = entry.blockedAt ? '<span class="admin-badge is-danger">Заблокирован</span>' : '';
+    const source = entry.sourceCode ? `<span class="admin-badge is-team" title="Источник перехода">src: ${esc(entry.sourceCode)}</span>` : '';
     return `<article class="user-card${entry.blockedAt ? ' is-blocked' : ''}" data-user-card="${esc(entry.id)}">
         <div class="user-card-head">
         <div class="admin-user-avatar">${avatar ? `<img src="${esc(avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />` : ''}<span>${esc((entry.name || '?').trim()[0]?.toUpperCase() || '?')}</span></div>
@@ -446,7 +449,7 @@
           </div>
         <span class="pay-pill ${access.cls}">${esc(access.pill)}</span>
         </div>
-      <div class="user-badges">${loginBadge(entry)}${team}${waiting}${blocked}</div>
+      <div class="user-badges">${loginBadge(entry)}${team}${waiting}${blocked}${source}</div>
       <dl class="user-facts">
         <div><dt>Доступ</dt><dd>${esc(access.text)}</dd></div>
         <div><dt>Оплаты</dt><dd>${esc(paySummary(entry))}</dd></div>
@@ -763,6 +766,44 @@
       </div>
       <div class="pay-card-list">${cards || '<p class="muted">Платежей нет</p>'}</div>
     </section>`;
+  }
+
+  function renderSources() {
+    const items = state.sources || [];
+    const cards = items.map((s) => `<article class="pay-card">
+      <div class="pay-card-top">
+        <strong><code>?src=${esc(s.code)}</code></strong>
+        <span class="pay-pill is-active">${esc(s.label)}</span>
+      </div>
+      <div class="pay-card-meta">
+        <span>Визиты: ${s.visits}</span>
+        <span>Авторизации: ${s.users}</span>
+        <span>Оплат: ${s.paidCount}</span>
+        <span>Сумма: ${s.paidSum} ₽</span>
+        <span>Последний визит: ${s.lastVisitAt ? fmtDateTime(s.lastVisitAt) : '—'}</span>
+      </div>
+      <input class="src-label-input" data-src-code="${esc(s.code)}" value="${esc(s.label)}" placeholder="Название источника" />
+    </article>`).join('');
+
+    return `<section class="admin-card tab-panel">
+      <h2>Источники переходов</h2>
+      <p class="muted">Ссылка вида lozapsy.help/?src=код — визит считается до входа, после регистрации метка закрепляется за пользователем (первый источник побеждает). Название правится в поле под карточкой.</p>
+      <div class="pay-card-list">${cards || '<p class="muted">Пока пусто — переходы по src-ссылкам ещё не зафиксированы</p>'}</div>
+    </section>`;
+  }
+
+  function bindSourcesTab() {
+    document.querySelectorAll('.src-label-input').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const label = input.value.trim();
+        if (!label) return;
+        try {
+          await API.updateSource(input.dataset.srcCode, label);
+        } catch {
+          /* keep the typed value; next reload restores server state */
+        }
+      });
+    });
   }
 
   function selectedRoom() {
@@ -1120,6 +1161,7 @@
     if (state.tab === 'content') return renderContent();
     if (state.tab === 'users') return renderUsers();
     if (state.tab === 'payments') return renderPayments();
+    if (state.tab === 'sources') return renderSources();
     if (state.tab === 'live') return renderLiveClubAdmin();
     if (state.tab === 'chats') return selectedRoom() ? renderChatThread(selectedRoom()) : renderChatRoomList();
     if (state.tab === 'movies') {
@@ -1179,6 +1221,7 @@
     if (state.tab === 'chats') bindChats();
     if (state.tab === 'users') bindUsers();
     if (state.tab === 'payments') bindPayments();
+    if (state.tab === 'sources') bindSourcesTab();
     if (state.tab === 'content') bindContent();
     if (state.tab === 'announce') bindAnnounce();
   }
@@ -2079,7 +2122,7 @@
   }
 
   async function loadDashboard() {
-    const [summary, users, payments, liveClub, chats, feed, movies, content] = await Promise.all([
+    const [summary, users, payments, liveClub, chats, feed, movies, content, sources] = await Promise.all([
       API.summary(),
       API.users(),
       API.payments().catch(() => ({ payments: [] })),
@@ -2088,6 +2131,7 @@
       API.feedPosts().catch(() => ({ posts: [] })),
       API.movies().catch(() => ({ movies: [] })),
       API.content().catch(() => ({ sections: [], entries: [] })),
+      API.sources().catch(() => ({ items: [] })),
     ]);
     state.summary = summary;
     state.users = users.users || [];
@@ -2098,6 +2142,7 @@
     state.movies = movies.movies || [];
     state.librarySections = content.sections || [];
     state.library = content.entries || [];
+    state.sources = sources.items || [];
     state.live.ok = true;
   }
 
