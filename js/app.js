@@ -27,7 +27,7 @@
     librarySections: [],
     contentFilter: 'all',
     contentQuery: '',
-    contentForm: { editId: '', sectionSlug: 'podcasts', title: '', summary: '', body: '', mediaUrl: '', type: 'VIDEO', coverUrl: '', audioFileName: '' },
+    contentForm: { editId: '', sectionSlug: 'podcasts', title: '', summary: '', body: '', mediaUrl: '', type: 'VIDEO', coverUrl: '', audioFileName: '', aiBoost: 0 },
     announce: { body: '', pin: true },
     post: { title: '', body: '', imageUrl: '', videoUrl: '', preview: '', fileName: '' },
     stockImages: [
@@ -1008,6 +1008,7 @@
       body: state.contentForm.body,
       mediaUrl: normalizeAdminMediaUrl(state.contentForm.mediaUrl),
       coverUrl: state.contentForm.coverUrl,
+      aiBoost: Number(state.contentForm.aiBoost) || 0,
     };
   }
 
@@ -1113,6 +1114,7 @@
           </label>
         </div>
         <label>Название<input id="content-title" required value="${esc(f.title)}" placeholder="Как в карточке увидят участники" /></label>
+        <label>Приоритет для AI<span class="muted">0–10. Поднимает материал в общих вопросах (правила, границы, кризис)</span><input id="content-ai-boost" type="number" min="0" max="10" value="${esc(f.aiBoost ?? 0)}" /></label>
         <label>Короткое описание<span class="muted">В карточке у всех, даже без оплаты</span><textarea id="content-summary" rows="3" placeholder="О чём материал. Это видят все.">${esc(f.summary)}</textarea></label>
         <label>Текст материала<span class="muted">Практики и полный текст. Только у тех, кто оплатил</span><textarea id="content-body" rows="6" placeholder="То, что видят участники после оплаты">${esc(f.body)}</textarea></label>
         ${mediaField}
@@ -1247,6 +1249,8 @@
     if (title) state.contentForm.title = title.value;
     if (summary) state.contentForm.summary = summary.value;
     if (body) state.contentForm.body = body.value;
+    const boost = document.getElementById('content-ai-boost');
+    if (boost) state.contentForm.aiBoost = Math.max(0, Math.min(10, Number(boost.value) || 0));
     if (media) {
       const typed = media.value.trim();
       if (typed || !state.contentForm.mediaUrl) state.contentForm.mediaUrl = typed;
@@ -1397,6 +1401,7 @@
           mediaUrl: entry.mediaUrl || '',
           coverUrl: entry.coverUrl || '',
           audioFileName: '',
+          aiBoost: entry.aiBoost || 0,
         };
         state.contentFilter = entry.section?.slug || state.contentFilter;
         state.status.content = '';

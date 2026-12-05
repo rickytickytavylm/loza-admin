@@ -1,4 +1,4 @@
-const ASSET_VERSION = '32';
+const ASSET_VERSION = '33';
 const CACHE = `loza-admin-v${ASSET_VERSION}`;
 const PRECACHE = [
   './',
